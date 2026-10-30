@@ -1,0 +1,6 @@
+node_modules/
+dist/
+# ffmpeg lon (>100MB) khong dua len GitHub
+bin/
+*.log
+.DS_Store
