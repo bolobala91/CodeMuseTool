@@ -15,6 +15,8 @@ Cần: Node.js LTS, Google Chrome.
    ```
 3. Kiểm thử phần engine: `npm test`
 
+Trong **Studio**, chọn task có ảnh kết quả trong hàng đợi, rồi bấm **Dùng làm tham chiếu** dưới ảnh muốn dùng. Ảnh được thêm vào khung **Ảnh tham chiếu** (tối đa 6) cho lượt tạo ảnh hoặc video tiếp theo; có thể bấm ✕ để bỏ.
+
 ## 2. Đóng gói ra file Setup
 
 ```

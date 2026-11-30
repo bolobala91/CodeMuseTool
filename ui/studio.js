@@ -10,7 +10,7 @@
   const FINISHED = ['succeeded', 'failed', 'cancelled'];
   let kind = 'video';
   let imgMode = 'shared';
-  let refs = []; // [{ dataUrl, name }]
+  let refs = []; // Ảnh tải lên dùng dataUrl; ảnh kết quả dùng localPath, kèm name.
   let tasks = [];
   let accNames = {};
   let sort = 'new';
@@ -97,7 +97,7 @@
 
   function renderRefs() {
     $('st-refs').innerHTML = refs.map((r, i) => `<div class="thumb-wrap" title="${escapeHtml(r.name)}">
-        <img src="${r.dataUrl}" class="queue-item-thumb" alt=""><button type="button" class="thumb-x" data-i="${i}" aria-label="Bỏ ảnh">✕</button></div>`).join('')
+        <img src="${escapeHtml(r.dataUrl || fileUrl(r.localPath))}" class="queue-item-thumb" alt=""><button type="button" class="thumb-x" data-i="${i}" aria-label="Bỏ ảnh">✕</button></div>`).join('')
       + (refs.length < MAX_REFS ? '<button type="button" class="thumb-add" id="st-ref-add">+ Ảnh</button>' : '');
   }
   function addRefs(list) {
@@ -131,7 +131,7 @@
     let count = 0, cut = 0, rotateIdx = st.rotate.idx;
     for (const [i, prompt] of list.entries()) {
       for (let k = 0; k < n; k++) {
-        const r = window.Compose.imagesFor({ prompt, index: i, characters: st.characters, model: st.model, rotate: { ...st.rotate, idx: rotateIdx }, refs: refs.map(x => x.dataUrl), mode: imgMode });
+        const r = window.Compose.imagesFor({ prompt, index: i, characters: st.characters, model: st.model, rotate: { ...st.rotate, idx: rotateIdx }, refs: refs.map(x => x.dataUrl || x.localPath), mode: imgMode });
         rotateIdx = r.rotateIdx;
         cut = Math.max(cut, r.cut);
         const images = r.images.map(src => src.startsWith('data:') ? { imageBase64: src } : { imageLocalPath: src });
@@ -262,7 +262,9 @@
     detailSig = sig;
     if (!t) { $('sd').innerHTML = '<div class="preview-empty">Chọn 1 task trong hàng đợi để xem.</div>'; return; }
     const media = t.files.length
-      ? t.files.map(f => isImg(f) ? `<img class="preview-media" src="${escapeHtml(fileUrl(f))}" alt="">` : `<video class="preview-media" src="${escapeHtml(fileUrl(f))}" controls preload="metadata"></video>`).join('')
+      ? t.files.map((f, i) => isImg(f) ? `<div><img class="preview-media" src="${escapeHtml(fileUrl(f))}" alt="">
+          <div class="queue-item-actions"><button type="button" class="btn-ghost btn-sm" data-d="reference" data-file-index="${i}">Dùng làm tham chiếu</button></div></div>`
+        : `<video class="preview-media" src="${escapeHtml(fileUrl(f))}" controls preload="metadata"></video>`).join('')
       : `<div class="preview-empty">${t.status === 'processing' ? `<span class="job-step" id="sd-step">${escapeHtml(t.step || 'Đang chạy')}</span>` : t.status === 'queued' ? 'Đang chờ tới lượt.' : 'Chưa có kết quả.'}</div>`;
     const refsHtml = t.images.filter(i => i.imageLocalPath || i.imageUrl)
       .map(i => `<img class="queue-item-thumb" src="${escapeHtml(i.imageLocalPath ? fileUrl(i.imageLocalPath) : i.imageUrl)}" alt="">`).join('');
@@ -282,8 +284,18 @@
     images: t.images.map(i => ({ imageUrl: i.imageUrl, imageLocalPath: i.imageLocalPath })) });
   $('sd').addEventListener('click', async e => {
     const t = tasks.find(x => x.id === focusId);
-    const act = e.target.dataset.d;
+    const button = e.target.closest('[data-d]');
+    const act = button?.dataset.d;
     if (!t || !act) return;
+    if (act === 'reference') {
+      const localPath = t.files[Number(button.dataset.fileIndex)];
+      if (!localPath || !isImg(localPath)) return;
+      if (refs.some(r => r.localPath === localPath)) return toast('Ảnh này đã có trong danh sách tham chiếu.', 'info');
+      if (refs.length >= MAX_REFS) return toast(`Tối đa ${MAX_REFS} ảnh tham chiếu — bỏ bớt ảnh trước khi thêm.`, 'warn');
+      addRefs([{ localPath, name: localPath.split(/[\\/]/).pop() }]);
+      promptEl.focus();
+      return toast('Đã thêm ảnh vào tham chiếu.', 'ok');
+    }
     if (act === 'reveal') api.revealFile(t.files[0]);
     if (act === 'dup') { await clone(t, t.prompt); toast('Đã tạo lại task.', 'ok'); }
     if (act === 'edit') {
